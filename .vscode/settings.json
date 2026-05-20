@@ -1,0 +1,7 @@
+{
+  "liveServer.settings.ignoreFiles": [
+    "uploaded_videos/**",
+    "*.faiss",
+    "*.pkl"
+  ]
+}

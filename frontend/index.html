@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VideoMind — Context Search</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --border2: #333;
+    --accent: #e8ff47;
+    --accent2: #47ffb2;
+    --text: #f0f0f0;
+    --text2: #888;
+    --text3: #555;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --radius: 12px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── UPLOAD SCREEN ── */
+  #upload-screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    z-index: 100;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  #upload-screen.hidden {
+    opacity: 0;
+    transform: scale(0.97);
+    pointer-events: none;
+  }
+
+  .upload-logo {
+    font-size: 13px;
+    font-family: var(--font-mono);
+    color: var(--text3);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+
+  .upload-logo span { color: var(--accent); }
+
+  .upload-title {
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 700;
+    line-height: 1.05;
+    text-align: center;
+    margin-bottom: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .upload-title em { font-style: normal; color: var(--accent); }
+
+  .upload-sub {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text2);
+    text-align: center;
+    margin-bottom: 56px;
+    line-height: 1.7;
+  }
+
+  .drop-zone {
+    width: min(480px, 90vw);
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    background: var(--surface);
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(232, 255, 71, 0.04);
+  }
+
+  .drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 20px;
+    border: 1.5px solid var(--border2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s;
+  }
+
+  .drop-zone:hover .drop-icon { border-color: var(--accent); }
+
+  .drop-icon svg {
+    width: 22px;
+    height: 22px;
+    stroke: var(--text2);
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.2s;
+  }
+
+  .drop-zone:hover .drop-icon svg { stroke: var(--accent); }
+
+  .drop-label { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .drop-hint { font-family: var(--font-mono); font-size: 12px; color: var(--text3); }
+
+  #selected-file {
+    margin-top: 16px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent2);
+    min-height: 18px;
+    width: min(480px, 90vw);
+  }
+
+  .upload-btn {
+    margin-top: 24px;
+    width: min(480px, 90vw);
+    padding: 16px;
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    transition: background 0.2s, transform 0.1s;
+    display: none;
+  }
+
+  .upload-btn:hover { background: #f0ff6a; transform: translateY(-1px); }
+  .upload-btn:active { transform: translateY(0); }
+  .upload-btn.visible { display: block; }
+
+  /* ── OR SEPARATOR ── */
+  .or-separator {
+    width: min(480px, 90vw);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .or-separator::before, .or-separator::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border2);
+  }
+
+  .or-separator span {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── YOUTUBE INPUT ── */
+  .yt-input-wrap {
+    width: min(480px, 90vw);
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .yt-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1.5px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .yt-input::placeholder { color: var(--text3); }
+  .yt-input:focus { border-color: var(--accent); }
+
+  .yt-btn {
+    padding: 14px 20px;
+    background: var(--surface);
+    border: 1.5px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text2);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  .yt-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* processing state */
+  .processing-bar {
+    margin-top: 24px;
+    width: min(480px, 90vw);
+    height: 3px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+    display: none;
+  }
+
+  .processing-bar.visible { display: block; }
+
+  .processing-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    animation: processing 2.5s ease-in-out infinite;
+  }
+
+  @keyframes processing {
+    0% { width: 0%; margin-left: 0%; }
+    50% { width: 60%; margin-left: 20%; }
+    100% { width: 0%; margin-left: 100%; }
+  }
+
+  .processing-label {
+    margin-top: 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text2);
+    text-align: center;
+    width: min(480px, 90vw);
+    display: none;
+  }
+
+  .processing-label.visible { display: block; }
+
+  /* ── MAIN SCREEN ── */
+  #main-screen {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+
+  #main-screen.visible { opacity: 1; pointer-events: all; }
+
+  /* ── CHAT PANEL ── */
+  #chat-panel {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .chat-header {
+    padding: 20px 24px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .chat-header-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    flex-shrink: 0;
+  }
+
+  .chat-header-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.05em; text-transform: uppercase; }
+
+  .chat-header-file {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text3);
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .msg { display: flex; flex-direction: column; gap: 6px; animation: msgIn 0.3s ease; }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); }
+  .msg.user .msg-role { color: var(--accent); }
+  .msg.assistant .msg-role { color: var(--accent2); }
+
+  .msg-bubble {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+
+  .msg.user .msg-bubble { background: rgba(232, 255, 71, 0.07); border-color: rgba(232, 255, 71, 0.2); }
+
+  .timestamp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+  .timestamp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent2);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .timestamp-chip:hover { border-color: var(--accent2); background: rgba(71, 255, 178, 0.06); }
+
+  .timestamp-chip svg {
+    width: 11px;
+    height: 11px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .welcome-msg { text-align: center; padding: 40px 0; color: var(--text3); font-family: var(--font-mono); font-size: 12px; line-height: 2; }
+
+  .chat-input-area { padding: 16px 24px 20px; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+  .chat-input-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    transition: border-color 0.2s;
+  }
+
+  .chat-input-wrap:focus-within { border-color: var(--accent); }
+
+  #chat-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 14px;
+    resize: none;
+    max-height: 120px;
+    line-height: 1.5;
+  }
+
+  #chat-input::placeholder { color: var(--text3); }
+
+  .send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, transform 0.1s;
+  }
+
+  .send-btn:hover { background: #f0ff6a; transform: scale(1.05); }
+  .send-btn:disabled { background: var(--border2); cursor: not-allowed; transform: none; }
+
+  .send-btn svg { width: 15px; height: 15px; stroke: #0a0a0a; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .typing-indicator { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+
+  .typing-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent2);
+    animation: typingBounce 1.2s ease infinite;
+  }
+
+  .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes typingBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* ── VIDEO PANEL ── */
+  #video-panel { background: #000; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  .video-topbar {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .video-topbar-name { font-family: var(--font-mono); font-size: 12px; color: var(--text2); }
+  .video-topbar-name span { color: var(--text); }
+
+  .video-wrapper { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; background: #000; }
+
+  #video-player { width: 100%; max-height: calc(100vh - 160px); border-radius: 10px; background: #000; outline: none; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<!-- ══ UPLOAD SCREEN ══ -->
+<div id="upload-screen">
+  <div class="upload-logo">Video<span>Mind</span> — context search</div>
+  <h1 class="upload-title">Ask anything about<br/>any <em>video.</em></h1>
+  <p class="upload-sub">Upload a video or paste a YouTube link.<br/>Ask questions in plain English. Get answers with exact timestamps.</p>
+
+  <div class="drop-zone" id="drop-zone">
+    <input type="file" id="file-input" accept="video/*"/>
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <div class="drop-label">Drop your video here</div>
+    <div class="drop-hint">or click to browse — MP4, MOV, AVI, MKV</div>
+  </div>
+
+  <div id="selected-file"></div>
+  <button class="upload-btn" id="upload-btn">Process video</button>
+
+  <div class="or-separator"><span>or</span></div>
+
+  <div class="yt-input-wrap">
+    <input class="yt-input" id="yt-input" type="text" placeholder="Paste a YouTube URL..."/>
+    <button class="yt-btn" id="yt-btn">Process URL</button>
+  </div>
+
+  <div class="processing-bar" id="processing-bar"><div class="processing-fill"></div></div>
+  <div class="processing-label" id="processing-label">Transcribing audio with Whisper...</div>
+</div>
+
+<!-- ══ MAIN SCREEN ══ -->
+<div id="main-screen">
+
+  <div id="chat-panel">
+    <div class="chat-header">
+      <div class="chat-header-dot"></div>
+      <div class="chat-header-title">VideoMind</div>
+      <div class="chat-header-file" id="chat-header-file"></div>
+    </div>
+
+    <div id="chat-messages">
+      <div class="welcome-msg">
+        Video processed successfully.<br/>
+        Ask anything about the content.
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="chat-input-wrap">
+        <textarea id="chat-input" placeholder="Ask about a moment in the video..." rows="1"></textarea>
+        <button class="send-btn" id="send-btn">
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="video-panel">
+    <div class="video-topbar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/><line x1="17" y1="17" x2="22" y2="17"/></svg>
+      <div class="video-topbar-name">Now playing: <span id="video-name">—</span></div>
+    </div>
+    <div class="video-wrapper">
+      <video id="video-player" controls></video>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const uploadScreen    = document.getElementById('upload-screen');
+  const mainScreen      = document.getElementById('main-screen');
+  const fileInput       = document.getElementById('file-input');
+  const dropZone        = document.getElementById('drop-zone');
+  const selectedFile    = document.getElementById('selected-file');
+  const uploadBtn       = document.getElementById('upload-btn');
+  const ytInput         = document.getElementById('yt-input');
+  const ytBtn           = document.getElementById('yt-btn');
+  const processingBar   = document.getElementById('processing-bar');
+  const processingLabel = document.getElementById('processing-label');
+  const chatMessages    = document.getElementById('chat-messages');
+  const chatInput       = document.getElementById('chat-input');
+  const sendBtn         = document.getElementById('send-btn');
+  const videoPlayer     = document.getElementById('video-player');
+  const videoName       = document.getElementById('video-name');
+  const chatHeaderFile  = document.getElementById('chat-header-file');
+
+  let currentFile   = null;
+  let isProcessing  = false;
+
+  const steps = [
+    'Extracting audio track...',
+    'Transcribing with Whisper...',
+    'Extracting frames...',
+    'Captioning frames with BLIP...',
+    'Building FAISS index...',
+    'Ready.'
+  ];
+
+  // ── drag and drop ──
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('video/')) setFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  function setFile(file) {
+    currentFile = file;
+    selectedFile.textContent = '✓ ' + file.name;
+    uploadBtn.classList.add('visible');
+    ytInput.value = '';
+  }
+
+  function showProcessing() {
+    processingBar.classList.add('visible');
+    processingLabel.classList.add('visible');
+    let step = 0;
+    return setInterval(() => {
+      if (step < steps.length - 1) {
+        step++;
+        processingLabel.textContent = steps[step];
+      }
+    }, 1400);
+  }
+
+  function transitionToMain(filename, displayName) {
+    videoPlayer.src = `http://127.0.0.1:8000/video/${encodeURIComponent(filename)}`;
+    videoName.textContent = displayName;
+    chatHeaderFile.textContent = displayName;
+    processingLabel.textContent = 'Done.';
+    setTimeout(() => {
+      uploadScreen.classList.add('hidden');
+      mainScreen.classList.add('visible');
+    }, 500);
+  }
+
+  // ── file upload ──
+  uploadBtn.addEventListener('click', async () => {
+    if (!currentFile || isProcessing) return;
+    isProcessing = true;
+    uploadBtn.style.display = 'none';
+    const interval = showProcessing();
+
+    try {
+      const formData = new FormData();
+      formData.append('file', currentFile);
+
+      const res  = await fetch('http://127.0.0.1:8000/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      clearInterval(interval);
+
+      if (data.status === 'success') {
+        transitionToMain(data.filename, currentFile.name);
+      } else {
+        processingLabel.textContent = 'Something went wrong. Try again.';
+        isProcessing = false;
+        uploadBtn.style.display = 'block';
+      }
+    } catch (err) {
+      clearInterval(interval);
+      processingLabel.textContent = 'Could not reach server. Is it running?';
+      processingBar.classList.remove('visible');
+      processingLabel.classList.remove('visible');
+      isProcessing = false;
+      uploadBtn.style.display = 'block';
+    }
+  });
+
+  // ── youtube url upload ──
+  ytBtn.addEventListener('click', async () => {
+    const url = ytInput.value.trim();
+    if (!url || isProcessing) return;
+    if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
+      processingLabel.textContent = 'Please enter a valid YouTube URL.';
+      processingLabel.classList.add('visible');
+      return;
+    }
+
+    isProcessing = true;
+    ytBtn.disabled = true;
+    const interval = showProcessing();
+    processingLabel.textContent = 'Downloading from YouTube...';
+
+    try {
+      const res  = await fetch(`http://127.0.0.1:8000/upload-url?url=${encodeURIComponent(url)}`, { method: 'POST' });
+      const data = await res.json();
+      clearInterval(interval);
+
+      if (data.status === 'success') {
+        transitionToMain(data.filename, data.filename);
+      } else {
+        processingLabel.textContent = 'Something went wrong. Try again.';
+        isProcessing = false;
+        ytBtn.disabled = false;
+      }
+    } catch (err) {
+      clearInterval(interval);
+      processingLabel.textContent = 'Could not reach server. Is it running?';
+      processingBar.classList.remove('visible');
+      processingLabel.classList.remove('visible');
+      isProcessing = false;
+      ytBtn.disabled = false;
+    }
+  });
+
+  // ── chat ──
+  chatInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = chatInput.scrollHeight + 'px';
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  async function sendMessage() {
+    const query = chatInput.value.trim();
+    if (!query) return;
+
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    appendMessage('user', query);
+    const typingEl = appendTyping();
+
+    try {
+      const res  = await fetch(`http://127.0.0.1:8000/search?user_querry=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      typingEl.remove();
+      appendMessage('assistant', data.answer, data.timestamps);
+    } catch (err) {
+      typingEl.remove();
+      appendMessage('assistant', 'Could not reach the server. Make sure the backend is running.');
+    }
+
+    sendBtn.disabled = false;
+    chatInput.focus();
+  }
+
+  function appendMessage(role, text, timestamps) {
+    const msg = document.createElement('div');
+    msg.className = `msg ${role}`;
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'msg-role';
+    roleLabel.textContent = role === 'user' ? 'You' : 'VideoMind';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.textContent = text;
+
+    msg.appendChild(roleLabel);
+    msg.appendChild(bubble);
+
+    if (timestamps && timestamps.length > 0) {
+      const chips = document.createElement('div');
+      chips.className = 'timestamp-chips';
+
+      timestamps.forEach(t => {
+        const chip = document.createElement('div');
+        chip.className = 'timestamp-chip';
+        chip.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${formatTime(t.start)}`;
+        chip.title = t.text;
+        chip.addEventListener('click', () => {
+          videoPlayer.currentTime = t.start;
+          videoPlayer.play();
+        });
+        chips.appendChild(chip);
+      });
+
+      msg.appendChild(chips);
+    }
+
+    chatMessages.appendChild(msg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return msg;
+  }
+
+  function appendTyping() {
+    const msg = document.createElement('div');
+    msg.className = 'msg assistant';
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'msg-role';
+    roleLabel.textContent = 'VideoMind';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    const indicator = document.createElement('div');
+    indicator.className = 'typing-indicator';
+    for (let i = 0; i < 3; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'typing-dot';
+      indicator.appendChild(dot);
+    }
+
+    bubble.appendChild(indicator);
+    msg.appendChild(roleLabel);
+    msg.appendChild(bubble);
+    chatMessages.appendChild(msg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return msg;
+  }
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+</script>
+</body>
+</html>
